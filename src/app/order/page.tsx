@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import axios from "axios";
 import moment from "moment";
 import { toast } from "sonner";
@@ -137,6 +137,27 @@ export default function AccordionUI() {
   const [draftTransactions, setDraftTransactions] = useState<Record<string, DraftTransaction[]>>({});
   const [savingEntries, setSavingEntries] = useState<Record<string, boolean>>({});
   const [allowMultipleSelection, setAllowMultipleSelection] = useState<Record<string, boolean>>({});
+  const [selectedSalesman, setSelectedSalesman] = useState("ALL");
+
+  const ledgerEntries = useMemo(() => ledgers?.Ledger_entries ?? [], [ledgers]);
+  const salesmanOptions: string[] = useMemo(
+    () =>
+      Array.from(
+        new Set(
+          ledgerEntries
+            .map((entry: any) => entry?.sales_man?.trim())
+            .filter((salesman: string | undefined): salesman is string => Boolean(salesman))
+        )
+      ),
+    [ledgerEntries]
+  );
+  const filteredEntries = useMemo(
+    () =>
+      selectedSalesman === "ALL"
+        ? ledgerEntries
+        : ledgerEntries.filter((entry: any) => entry?.sales_man?.trim() === selectedSalesman),
+    [ledgerEntries, selectedSalesman]
+  );
 
   useEffect(() => {
     if (ledgers?.Ledger_entries?.length > 0) {
@@ -150,6 +171,15 @@ export default function AccordionUI() {
   useEffect(() => {
     fetchLedgers();
   }, []);
+
+  useEffect(() => {
+    if (
+      selectedSalesman !== "ALL" &&
+      !ledgerEntries.some((entry: any) => entry?.sales_man?.trim() === selectedSalesman)
+    ) {
+      setSelectedSalesman("ALL");
+    }
+  }, [ledgerEntries, selectedSalesman]);
 
   const fetchLedgers = async (first = true) => {
     try {
@@ -293,7 +323,22 @@ export default function AccordionUI() {
         </div>
         {/* Date Header */}
         <div className="bg-[#137AA8] text-white text-center py-2 font-semibold text-lg">
-          {ledgers?.date ? moment(ledgers.date).format("DD-mm-yyyy") : ""}
+          {ledgers?.date ? moment(ledgers.date).format("DD-MM-YYYY") : ""}
+        </div>
+
+        <div className="px-4 py-3 border-b bg-gray-50">
+          <label className="block text-sm font-semibold text-gray-700 mb-2">Filter by salesman</label>
+          <select
+            value={selectedSalesman}
+            onChange={(e) => setSelectedSalesman(e.target.value)}
+            className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-800 outline-none focus:border-[#137AA8]">
+            <option value="ALL">All salesmen</option>
+            {salesmanOptions.map((salesman) => (
+              <option key={salesman} value={salesman}>
+                {salesman}
+              </option>
+            ))}
+          </select>
         </div>
 
         {/* Table Header */}
@@ -305,8 +350,7 @@ export default function AccordionUI() {
         </div>
 
         {/* Bill Row */}
-        {ledgers?.Ledger_entries &&
-          ledgers?.Ledger_entries.map((entry: any) => (
+        {filteredEntries.map((entry: any) => (
             <div className="relative inset-shadow-md inset-shadow-indigo-500/50 " key={entry?._id}>
               {(() => {
                 const entryTransactions = getEntryTransactions(entry._id);
@@ -718,6 +762,11 @@ export default function AccordionUI() {
               })()}
             </div>
           ))}
+        {filteredEntries.length === 0 && (
+          <div className="px-4 py-8 text-center text-sm text-gray-500">
+            No ledger entries found for the selected salesman.
+          </div>
+        )}
         {completed && (
           <div className="flex justify-center mt-[10px]">
             <button

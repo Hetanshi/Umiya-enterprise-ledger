@@ -4,9 +4,6 @@ import createPWA from "next-pwa";
 /** @type {import('next').NextConfig} */
 const baseConfig = {
   reactStrictMode: true,
-  experimental: {
-    serverActions: true,
-  },
   output: "standalone",
 };
 

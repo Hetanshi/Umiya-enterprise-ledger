@@ -1,7 +1,7 @@
 "use client";
 import { SessionProvider } from "next-auth/react";
 import { Paper, Typography, Button } from "@mui/material";
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import Papa from "papaparse";
 import * as XLSX from "xlsx";
 import { toast } from "sonner";
@@ -9,15 +9,18 @@ import BackButton from "@/components/back-button";
 type ExcelRow = Record<string, string | number | null>;
 const Upload = () => {
   const [data, setData] = useState<any>({});
+  const [fileName, setFileName] = useState("");
+  const [isDragging, setIsDragging] = useState(false);
+  const inputRef = useRef<HTMLInputElement | null>(null);
 
-  const handleFile = async (e: any) => {
-    const file = e.target.files[0];
+  const processFile = async (file: File) => {
     if (!file) return;
 
     const fileName = file.name;
-    const extension = fileName.split(".").pop().toLowerCase();
+    setFileName(fileName);
+    const extension = fileName.split(".").pop()?.toLowerCase();
 
-    if (extension === "xlsx") {
+    if (extension === "xlsx" || extension === "xls") {
       const buffer = await file.arrayBuffer();
       const workbook = XLSX.read(buffer, { type: "array" });
       const sheetName = workbook.SheetNames[0];
@@ -35,8 +38,22 @@ const Upload = () => {
         skipEmptyLines: false,
       });
     } else {
-      alert("Unsupported file type. Please upload .csv or .xlsx");
+      toast.error("Unsupported file type. Please upload .csv, .xls, or .xlsx");
     }
+  };
+
+  const handleFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    await processFile(file);
+  };
+
+  const handleDrop = async (e: React.DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    setIsDragging(false);
+    const file = e.dataTransfer.files?.[0];
+    if (!file) return;
+    await processFile(file);
   };
   const normalizeExcelData = (excelData: ExcelRow[]): ExcelRow[] => {
     if (!Array.isArray(excelData) || excelData.length < 2) return [];
@@ -98,7 +115,39 @@ const Upload = () => {
             {new Date().getDate()}-{new Date().getMonth() + 1}-{new Date().getFullYear()}
           </Typography>
 
-          <input type="file" accept=".csv, .xlsx" onChange={handleFile} />
+          <div
+            onClick={() => inputRef.current?.click()}
+            onDragOver={(e) => {
+              e.preventDefault();
+              setIsDragging(true);
+            }}
+            onDragLeave={(e) => {
+              e.preventDefault();
+              setIsDragging(false);
+            }}
+            onDrop={handleDrop}
+            className={`cursor-pointer rounded-2xl border-2 border-dashed px-5 py-8 text-center transition ${
+              isDragging
+                ? "border-[#137AA8] bg-[#137AA8]/10"
+                : "border-gray-300 bg-gray-50 hover:border-[#137AA8] hover:bg-blue-50"
+            }`}>
+            <input
+              ref={inputRef}
+              type="file"
+              accept=".csv,.xls,.xlsx"
+              onChange={handleFile}
+              className="hidden"
+            />
+            <Typography variant="h6" sx={{ fontWeight: "bold", color: "#137AA8" }}>
+              Drag and drop file here
+            </Typography>
+            <Typography variant="body2" sx={{ mt: 1, color: "text.secondary" }}>
+              or click to browse `.csv`, `.xls`, and `.xlsx` files
+            </Typography>
+            <Typography variant="body2" sx={{ mt: 2, fontWeight: 600 }}>
+              {fileName || "No file selected"}
+            </Typography>
+          </div>
 
           <Button
             variant="contained"
