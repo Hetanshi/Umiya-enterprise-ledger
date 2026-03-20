@@ -1,7 +1,8 @@
 "use client";
+import Image from "next/image";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import axios from "axios";
 import { Formik, Form, Field, ErrorMessage } from "formik";
 import * as Yup from "yup";
@@ -13,13 +14,12 @@ const SubmitOnChange = () => {
 
   useEffect(() => {
     submitForm(); // triggers onSubmit
-  }, [values]);
+  }, [submitForm, values]);
 
   return null;
 };
 export default function Summary() {
   const searchParams = useSearchParams();
-  const ledgerId = searchParams.get("id");
   const orderHref = "/order";
 
   const [ledgers, setLedgers] = useState<any>(null);
@@ -59,15 +59,9 @@ export default function Summary() {
       )
     ),
   });
-  useEffect(() => {
-    const userId = searchParams.get("id");
-    if (userId && !ledgers) {
-      fetchLedgers(userId);
-    }
-  }, [searchParams]);
   const router = useRouter();
 
-  const fetchLedgers = async (id: string) => {
+  const fetchLedgers = useCallback(async (id: string) => {
     try {
       const res = await axios.get(`/api/ledger/${id}`);
       if (!res) {
@@ -88,7 +82,14 @@ export default function Summary() {
     } catch (err) {
       console.error("Error fetching ledgers:", err);
     }
-  };
+  }, []);
+
+  useEffect(() => {
+    const userId = searchParams.get("id");
+    if (userId && !ledgers) {
+      fetchLedgers(userId);
+    }
+  }, [fetchLedgers, ledgers, searchParams]);
 
   const handleSave = async () => {
     const id = searchParams.get("id");
@@ -157,13 +158,19 @@ export default function Summary() {
               {/* Header */}
               <SubmitOnChange /> {/* 🔁 Add this line here */}
               <div className="flex items-center ml-[1px]">
-                <img
+                <Image
                   src="https://storage.googleapis.com/tagjs-prod.appspot.com/v1/rVQPeSHqF4/aaqrg1zf_expires_30_days.png"
+                  alt="Notes"
+                  width={41}
+                  height={20}
                   className="w-[41px] h-5 mr-[11px] object-fill"
                 />
                 <span className="text-black text-base w-[43px] mr-[115px]">Notes</span>
-                <img
+                <Image
                   src="https://storage.googleapis.com/tagjs-prod.appspot.com/v1/rVQPeSHqF4/fmnwaxvb_expires_30_days.png"
+                  alt="Coins"
+                  width={39}
+                  height={23}
                   className="w-[39px] h-[23px] mr-[13px] object-fill"
                 />
                 <span className="text-black text-base w-10">Coins</span>

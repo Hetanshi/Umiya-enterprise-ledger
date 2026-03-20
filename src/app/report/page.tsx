@@ -1,6 +1,6 @@
 "use client";
 import axios from "axios";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import OTPInput from "react-otp-input";
@@ -27,18 +27,7 @@ export default function Report() {
   const [approve, setApprove] = useState<boolean>(false);
 
   const admin = 1234;
-  useEffect(() => {
-    const userId = searchParams.get("id");
-    if (userId && !ledgers) {
-      fetchLedgers(userId);
-    }
-  }, [searchParams]);
-  useEffect(() => {
-    console.log({ cash, upi, cancelled, credit, cheque });
-
-    setTotal(cash + upi + cancelled + credit + cheque);
-  }, [cash, upi, cancelled, credit, cheque]);
-  const fetchLedgers = async (id: string) => {
+  const fetchLedgers = useCallback(async (id: string) => {
     try {
       const res = await axios.get(`/api/ledger/${id}`);
       if (!res) {
@@ -109,17 +98,28 @@ export default function Report() {
     } catch (err) {
       console.error("Error fetching ledgers:", err);
     }
-  };
+  }, []);
 
+  useEffect(() => {
+    const userId = searchParams.get("id");
+    if (userId && !ledgers) {
+      fetchLedgers(userId);
+    }
+  }, [fetchLedgers, ledgers, searchParams]);
+  useEffect(() => {
+    console.log({ cash, upi, cancelled, credit, cheque });
+
+    setTotal(cash + upi + cancelled + credit + cheque);
+  }, [cash, upi, cancelled, credit, cheque]);
   const handleApprove = async () => {
     if (admin !== +password) {
       toast.error("invalid password");
       return;
     }
-    await downloadLedgerXls(true);
+    await downloadLedgerXls();
   };
 
-  const downloadLedgerXls = async (shouldApprove: boolean) => {
+  const downloadLedgerXls = async () => {
     const id = searchParams.get("id");
     if (!id) return;
 
@@ -243,7 +243,7 @@ export default function Report() {
         ) : (
           <div className="flex flex-col items-center self-stretch bg-[#D9D9D9] py-[41px] px-[21px] mx-[1px] gap-[38px] rounded-lg">
             <button
-              onClick={() => downloadLedgerXls(false)}
+              onClick={() => downloadLedgerXls()}
               className="flex flex-col items-start bg-[#137AA8] text-left py-[19px] px-2 rounded-[10px] border-0">
               <span className="text-white text-xl font-bold text-center w-[207px]">
                 {"Download XLS"}
